@@ -1,0 +1,35 @@
+name: login
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.2.1
+  cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  flutter_secure_storage: ^11.2.0
+  jwt_decoder: ^2.0.1
+  quill_html_editor: ^2.2.8
+  flutter_quill: ^11.6.0
+  html_editor_enhanced: ^2.7.1
+  image_picker: ^1.2.4
+  file_picker: ^10.2.0
+  record: ^5.1.2
+  audioplayers: ^6.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+dependency_overrides:
+  win32: ^6.0.1
+  file_picker: ^10.2.0
