@@ -58,36 +58,60 @@
 
 ---
 
-## Cấu trúc thư mục chính
+## Cấu trúc thư mục
 
 ```text
-loginNote/
-├── lib/
-│   ├── main.dart                         # Khởi tạo app, theme Dark Mode & font
-│   ├── screens/
-│   │   ├── login_screen.dart             # Đăng nhập
-│   │   ├── forgot_password_screen.dart   # Quên & đặt lại mật khẩu (OTP)
-│   │   ├── home_screen.dart              # Điều hướng chính (Bottom Nav Bar)
-│   │   ├── community_feed_screen.dart    # Bảng tin cộng đồng
-│   │   ├── journal_screen.dart           # Danh sách nhật ký & ghi chú
-│   │   ├── journal_editor_screen.dart    # Soạn/chỉnh sửa nhật ký
-│   │   ├── journal_detail_screen.dart    # Chi tiết nhật ký & bình luận
-│   │   ├── note_editor_screen.dart       # Soạn/chỉnh sửa ghi chú
-│   │   ├── calendar_screen.dart          # Lịch nhật ký
-│   │   ├── conversations_screen.dart     # Danh sách hội thoại tin nhắn
-│   │   ├── chat_screen.dart              # Chi tiết cuộc trò chuyện 1-1
-│   │   ├── notifications_screen.dart     # Thông báo
-│   │   └── public_profile_screen.dart    # Hồ sơ người dùng công khai
-│   ├── services/
-│   │   └── api_service.dart              # Kết nối toàn bộ REST API với Flask
-│   └── widgets/
-│       ├── avatar_crop_dialog.dart       # Hộp thoại cắt ảnh đại diện
-│       ├── glass_text.dart               # Text gradient Glassmorphism
-│       ├── journal_comments_sheet.dart   # Bottom sheet bình luận đa phương tiện
-│       └── journal_speed_dial_fab.dart   # Nút thao tác nhanh
-└── (backend/)
-    ├── app.py                            # Flask server, routes & migration
-    └── models.py                         # SQLAlchemy models (User, Journal, Message, JournalComment...)
+SN-Journals(mobile)/
+├── BackEnd/                              # Flask REST API server
+│   ├── .venv/                            # Môi trường ảo Python
+│   ├── __pycache__/                      # Bộ nhớ đệm bytecode Python
+│   ├── uploads/                          # Lưu trữ file ảnh, ghi âm tải lên
+│   ├── app.py                            # Khởi tạo server, routes & API chính
+│   ├── config.py                         # Cấu hình kết nối DB, JWT, mail...
+│   ├── migrate_images.py                 # Script chuyển đổi/migration hình ảnh
+│   ├── models.py                         # SQLAlchemy models (User, Journal, Message, JournalComment...)
+│   └── requirements.txt                  # Danh sách thư viện Python
+│
+├── Database/                             # Cơ sở dữ liệu
+│   └── schema.sql                        # File SQL cấu trúc bảng & lược đồ DB
+│
+└── FrontEnd/                             # Ứng dụng Flutter (Mobile / Web / Desktop)
+    ├── android/                          # Cấu hình nền tảng Android
+    ├── ios/                              # Cấu hình nền tảng iOS
+    ├── web/                              # Cấu hình nền tảng Web
+    ├── windows/                          # Cấu hình nền tảng Windows
+    ├── macos/                            # Cấu hình nền tảng macOS
+    ├── linux/                            # Cấu hình nền tảng Linux
+    ├── test/                             # Thư mục kiểm thử (unit/widget test)
+    ├── lib/
+    │   ├── main.dart                     # Khởi tạo app, theme Dark Mode & font
+    │   ├── screens/
+    │   │   ├── login_screen.dart             # Đăng nhập
+    │   │   ├── forgot_password_screen.dart   # Quên & đặt lại mật khẩu (OTP)
+    │   │   ├── home_screen.dart              # Điều hướng chính (Bottom Nav Bar)
+    │   │   ├── community_feed_screen.dart    # Bảng tin cộng đồng
+    │   │   ├── journal_screen.dart           # Danh sách nhật ký & ghi chú
+    │   │   ├── journal_editor_screen.dart    # Soạn/chỉnh sửa nhật ký
+    │   │   ├── journal_detail_screen.dart    # Chi tiết nhật ký & bình luận
+    │   │   ├── note_editor_screen.dart       # Soạn/chỉnh sửa ghi chú
+    │   │   ├── calendar_screen.dart          # Lịch nhật ký
+    │   │   ├── conversations_screen.dart     # Danh sách hội thoại tin nhắn
+    │   │   ├── chat_screen.dart              # Chi tiết cuộc trò chuyện 1-1
+    │   │   ├── notifications_screen.dart     # Thông báo
+    │   │   └── public_profile_screen.dart    # Hồ sơ người dùng công khai
+    │   ├── services/
+    │   │   └── api_service.dart              # Kết nối REST API với Flask
+    │   └── widgets/
+    │       ├── avatar_crop_dialog.dart       # Hộp thoại cắt ảnh đại diện
+    │       ├── glass_text.dart               # Text gradient Glassmorphism
+    │       ├── journal_comments_sheet.dart   # Bottom sheet bình luận đa phương tiện
+    │       └── journal_speed_dial_fab.dart   # Nút thao tác nhanh
+    ├── analysis_options.yaml             # Cấu hình lint Dart/Flutter
+    ├── login.iml                         # File dự án IDE
+    ├── pubspec.yaml                      # Khai báo dependencies & assets
+    ├── pubspec.lock                      # Khóa phiên bản packages
+    └── README.md
+```
 ```
 
 ---
