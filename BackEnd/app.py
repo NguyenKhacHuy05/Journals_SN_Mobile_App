@@ -431,290 +431,146 @@ def get_profile():
 # ------------------------------------------------------------------
 # API Quản lý Ghi chú (Notes)
 # ------------------------------------------------------------------
-@app.route("/api/notes/all", methods=["GET"])
-@jwt_required()
-@admin_required()
-def get_all_notes_admin():
-    """
-    API Lấy tất cả ghi chú của mọi người dùng (Chỉ Admin)
-    ---
-    tags:
-      - Admin Operations
-    security:
-      - Bearer: []
-    responses:
-      200:
-        description: Danh sách toàn bộ ghi chú trên hệ thống
-      403:
-        description: Từ chối truy cập (Không phải Admin)
-    """
-    notes = Note.query.order_by(Note.updated_at.desc()).all()
+def _get_current_user_id():
+    return int(get_jwt_identity())
 
-    result = []
-    for note in notes:
-        note_data = note.to_dict()
-        note_data["created_by"] = {
-            "username": note.user.username if note.user else "Unknown",
-            "email": note.user.email if note.user else "N/A",
-        }
-        result.append(note_data)
-
-    return jsonify({"status": "success", "data": result}), 200
-
-
+# 1. Lấy danh sách: CHỈ trả về ghi chú của tài khoản hiện tại
 @app.route("/api/notes", methods=["GET"])
 @jwt_required()
-def get_my_notes():
-    """
-    API Lấy danh sách ghi chú của cá nhân người dùng
-    ---
-    tags:
-      - Notes
-    security:
-      - Bearer: []
-    responses:
-      200:
-        description: Danh sách ghi chú riêng của tài khoản hiện tại
-      401:
-        description: Chưa xác thực Token
-    """
+def get_notes():
     current_username = get_jwt_identity()
     user = User.query.filter_by(username=current_username).first()
 
     if not user:
-        return jsonify({"message": "Không tìm thấy thông tin người dùng"}), 404
+        return jsonify({"success": False, "message": "Không tìm thấy người dùng"}), 404
 
     notes = (
-        Note.query.filter_by(user_id=user.id).order_by(Note.updated_at.desc()).all()
+        Note.query.filter_by(user_id=user.id)
+        .order_by(Note.is_pinned.desc(), Note.updated_at.desc(), Note.id.desc())
+        .all()
     )
-
-    return (
-        jsonify(
-            {
-                "status": "success",
-                "total": len(notes),
-                "data": [note.to_dict() for note in notes],
-            }
-        ),
-        200,
-    )
+    return jsonify({"success": True, "data": [n.to_dict() for n in notes]}), 200
 
 
-@app.route("/api/notes", methods=["POST"])
-@jwt_required()
-def create_note():
-    """
-    API Tạo ghi chú mới (Hỗ trợ Rich Text HTML)
-    ---
-    tags:
-      - Notes
-    security:
-      - Bearer: []
-    parameters:
-      - in: body
-        name: body
-        required: true
-        schema:
-          type: object
-          required:
-            - title
-            - content
-          properties:
-            title:
-              type: string
-              example: "Ghi chú công việc"
-            content:
-              type: string
-              example: "Nội dung quan trọng: Nhiệm vụ 1"
-    responses:
-      201:
-        description: Tạo thành công
-    """
-    current_username = get_jwt_identity()
-    user = User.query.filter_by(username=current_username).first()
-
-    data = request.get_json() or {}
-    title = data.get("title")
-    content = data.get("content")
-
-    if not title or not content:
-        return jsonify({"message": "Tiêu đề và nội dung không được để trống"}), 400
-
-    new_note = Note(title=title, content=content, user_id=user.id)
-    db.session.add(new_note)
-    db.session.commit()
-
-    return (
-        jsonify({"message": "Tạo ghi chú thành công", "data": new_note.to_dict()}),
-        201,
-    )
-
-
+# 2. Xem chi tiết 1 ghi chú: chặn nếu không phải chủ sở hữu
 @app.route("/api/notes/<int:note_id>", methods=["GET"])
 @jwt_required()
 def get_note_detail(note_id):
-    current_username = get_jwt_identity()
-    user = User.query.filter_by(username=current_username).first()
-
-    note = Note.query.filter_by(id=note_id, user_id=user.id).first()
+    current_user_id = _get_current_user_id()
+    note = Note.query.filter_by(id=note_id, user_id=current_user_id).first()
     if not note:
-        return jsonify({"message": "Không tìm thấy ghi chú"}), 404
+        return jsonify({"success": False, "message": "Không tìm thấy ghi chú"}), 404
+    return jsonify({"success": True, "data": note.to_dict()}), 200
 
-    return jsonify({"status": "success", "data": note.to_dict()}), 200
+
+# 3. Tạo ghi chú: gán user_id của người đang đăng nhập
+@app.route("/api/notes", methods=["POST"])
+@jwt_required()
+def create_note():
+    current_user_id = _get_current_user_id()
+    data = request.get_json() or {}
+    title = (data.get("title") or "").strip()
+    content = (data.get("content") or "").strip()
+
+    if not title or not content:
+        return jsonify({"success": False, "message": "Vui lòng nhập đầy đủ tiêu đề và nội dung"}), 400
+
+    note = Note(
+        user_id=current_user_id,
+        title=title,
+        content=content,
+        is_pinned=bool(data.get("is_pinned", False)),
+        color=(data.get("color") or "#38BDF8").strip(),
+        category=(data.get("category") or "Cá nhân").strip(),
+    )
+    db.session.add(note)
+    db.session.commit()
+    return jsonify({"success": True, "message": "Tạo ghi chú thành công", "data": note.to_dict()}), 201
 
 
+# 4. Sửa ghi chú: chỉ chủ sở hữu mới được sửa
 @app.route("/api/notes/<int:note_id>", methods=["PUT"])
 @jwt_required()
 def update_note(note_id):
-    """
-    API Cập nhật thông tin ghi chú
-    ---
-    tags:
-      - Notes
-    security:
-      - Bearer: []
-    parameters:
-      - name: note_id
-        in: path
-        type: integer
-        required: true
-        description: ID của ghi chú cần sửa
-      - in: body
-        name: body
-        required: true
-        schema:
-          type: object
-          properties:
-            title:
-              type: string
-              example: "Tiêu đề ghi chú cập nhật"
-            content:
-              type: string
-              example: "<b>Nội dung Rich Text HTML mới</b>"
-    responses:
-      200:
-        description: Cập nhật ghi chú thành công
-      403:
-        description: Không có quyền sửa ghi chú này
-      404:
-        description: Không tìm thấy ghi chú
-    """
-    current_username = get_jwt_identity()
-    user = User.query.filter_by(username=current_username).first()
-
-    note = Note.query.get(note_id)
+    current_user_id = _get_current_user_id()
+    note = Note.query.filter_by(id=note_id, user_id=current_user_id).first()
     if not note:
-        return jsonify({"message": "Không tìm thấy ghi chú"}), 404
-
-    is_admin = user.role_info and user.role_info.name.lower() == "admin"
-    if note.user_id != user.id and not is_admin:
-        return jsonify({"message": "Bạn không có quyền chỉnh sửa ghi chú này"}), 403
+        return jsonify({"success": False, "message": "Không có quyền chỉnh sửa ghi chú này"}), 403
 
     data = request.get_json() or {}
-    if "title" in data:
-        note.title = data["title"]
-    if "content" in data:
-        note.content = data["content"]
+    title = (data.get("title") or "").strip()
+    content = (data.get("content") or "").strip()
+
+    if not title or not content:
+        return jsonify({"success": False, "message": "Vui lòng nhập đầy đủ tiêu đề và nội dung"}), 400
+
+    note.title = title
+    note.content = content
+    if "is_pinned" in data:
+        note.is_pinned = bool(data["is_pinned"])
+    if "color" in data:
+        note.color = (data["color"] or "#38BDF8").strip()
+    if "category" in data:
+        note.category = (data["category"] or "Cá nhân").strip()
 
     db.session.commit()
-    return (
-        jsonify({"message": "Cập nhật ghi chú thành công", "data": note.to_dict()}),
-        200,
-    )
+    return jsonify({"success": True, "message": "Cập nhật ghi chú thành công", "data": note.to_dict()}), 200
 
 
+# 5. Xóa ghi chú: chỉ chủ sở hữu mới được xóa
 @app.route("/api/notes/<int:note_id>", methods=["DELETE"])
 @jwt_required()
 def delete_note(note_id):
-    """
-    API Xóa một ghi chú
-    ---
-    tags:
-      - Notes
-    security:
-      - Bearer: []
-    parameters:
-      - name: note_id
-        in: path
-        type: integer
-        required: true
-        description: ID của ghi chú cần xóa
-    responses:
-      200:
-        description: Đã xóa ghi chú thành công
-      403:
-        description: Không có quyền xóa ghi chú này
-      404:
-        description: Không tìm thấy ghi chú
-    """
-    current_username = get_jwt_identity()
-    user = User.query.filter_by(username=current_username).first()
-
-    note = Note.query.get(note_id)
+    current_user_id = _get_current_user_id()
+    note = Note.query.filter_by(id=note_id, user_id=current_user_id).first()
     if not note:
-        return jsonify({"message": "Không tìm thấy ghi chú"}), 404
-
-    is_admin = user.role_info and user.role_info.name.lower() == "admin"
-    if note.user_id != user.id and not is_admin:
-        return jsonify({"message": "Bạn không có quyền xóa ghi chú này"}), 403
+        return jsonify({"success": False, "message": "Không có quyền xóa ghi chú này"}), 403
 
     db.session.delete(note)
     db.session.commit()
-    return jsonify({"message": "Đã xóa ghi chú thành công"}), 200
+    return jsonify({"success": True, "message": "Đã xóa ghi chú"}), 200
 
 
 @app.route("/api/notes/search", methods=["GET"])
 @jwt_required()
 def search_notes():
-    """
-    API Tìm kiếm ghi chú theo từ khóa (Tiêu đề hoặc Nội dung)
-    ---
-    tags:
-      - Notes
-    security:
-      - Bearer: []
-    parameters:
-      - name: q
-        in: query
-        type: string
-        required: false
-        description: Từ khóa cần tìm kiếm
-    responses:
-      200:
-        description: Danh sách ghi chú khớp với từ khóa
-      401:
-        description: Chưa xác thực Token
-    """
     current_username = get_jwt_identity()
     user = User.query.filter_by(username=current_username).first()
 
     if not user:
-        return jsonify({"message": "Không tìm thấy thông tin người dùng"}), 404
+        return jsonify({"success": False, "message": "Không tìm thấy thông tin người dùng"}), 404
 
     keyword = request.args.get("q", "").strip()
-    is_admin = user.role_info and user.role_info.name.lower() == "admin"
+    category = request.args.get("category", "").strip()
 
-    query = Note.query if is_admin else Note.query.filter_by(user_id=user.id)
+    # Luôn lọc theo đúng user_id của tài khoản đang đăng nhập
+    query = Note.query.filter_by(user_id=user.id)
+
+    if category and category.lower() != "tất cả":
+        query = query.filter(Note.category == category)
 
     if keyword:
         search_pattern = f"%{keyword}%"
         query = query.filter(
-            (Note.title.ilike(search_pattern)) | (Note.content.ilike(search_pattern))
+            (Note.title.ilike(search_pattern))
+            | (Note.content.ilike(search_pattern))
+            | (Note.category.ilike(search_pattern))
         )
 
-    notes = query.order_by(Note.updated_at.desc()).all()
+    notes = query.order_by(
+        Note.is_pinned.desc(),
+        Note.updated_at.desc(),
+        Note.id.desc(),
+    ).all()
 
-    result = []
-    for note in notes:
-        note_data = note.to_dict()
-        if is_admin:
-            note_data["created_by"] = {
-                "username": note.user.username if note.user else "Unknown",
-                "email": note.user.email if note.user else "N/A",
-            }
-        result.append(note_data)
+    result = [note.to_dict() for note in notes]
 
-    return jsonify({"status": "success", "total": len(result), "data": result}), 200
+    return jsonify({
+        "status": "success",
+        "success": True,
+        "total": len(result),
+        "data": result,
+    }), 200
 
 
 # ------------------------------------------------------------------
@@ -1567,32 +1423,7 @@ def add_journal_comment(journal_id):
     }), 201
 
 
-@app.route("/api/comments/<int:comment_id>", methods=["PUT"])
-@jwt_required()
-def update_comment(comment_id):
-    current_user_id = _get_current_user_id()
-    comment = JournalComment.query.get_or_404(comment_id)
 
-    if comment.user_id != current_user_id:
-        return jsonify({"success": False, "message": "Bạn không có quyền sửa bình luận này"}), 403
-    if comment.comment_type != "text":
-        return jsonify({"success": False, "message": "Chỉ hỗ trợ chỉnh sửa bình luận văn bản"}), 400
-
-    data = request.get_json() or {}
-    new_content = (data.get("content") or "").strip()
-    if not new_content:
-        return jsonify({"success": False, "message": "Nội dung không được để trống"}), 400
-
-    comment.content = new_content
-    comment.is_edited = True
-    comment.edited_at = datetime.utcnow()
-    db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "message": "Đã cập nhật bình luận",
-        "data": comment.to_dict(current_user_id),
-    }), 200
 
 
 @app.route("/api/comments/<int:comment_id>/react", methods=["POST"])
@@ -1661,28 +1492,29 @@ def get_journal_likers(journal_id):
 # 3. Chỉnh sửa bình luận (Chỉ chủ nhân của bình luận mới được sửa)
 @app.route("/api/comments/<int:comment_id>", methods=["PUT"])
 @jwt_required()
-def update_journal_comment(comment_id):
+def update_comment(comment_id):
     current_user_id = _get_current_user_id()
     comment = JournalComment.query.get_or_404(comment_id)
 
     if comment.user_id != current_user_id:
-        return jsonify({"success": False, "message": "Bạn chỉ có thể sửa bình luận của chính mình"}), 403
+        return jsonify({"success": False, "message": "Bạn không có quyền sửa bình luận này"}), 403
+    if comment.comment_type != "text":
+        return jsonify({"success": False, "message": "Chỉ hỗ trợ chỉnh sửa bình luận văn bản"}), 400
 
     data = request.get_json() or {}
-    content = (data.get("content") or "").strip()
-    if not content:
-        return jsonify({"success": False, "message": "Nội dung bình luận không được để trống"}), 400
+    new_content = (data.get("content") or "").strip()
+    if not new_content:
+        return jsonify({"success": False, "message": "Nội dung không được để trống"}), 400
 
-    comment.content = content
+    comment.content = new_content
+    comment.is_edited = True
+    comment.edited_at = datetime.utcnow()
     db.session.commit()
 
     return jsonify({
         "success": True,
         "message": "Đã cập nhật bình luận",
-        "data": {
-            "id": comment.id,
-            "content": comment.content,
-        },
+        "data": comment.to_dict(current_user_id),
     }), 200
 
 
@@ -2110,6 +1942,11 @@ if __name__ == "__main__":
             "ALTER TABLE journal_comments ADD COLUMN IF NOT EXISTS is_edited BOOLEAN NOT NULL DEFAULT FALSE;",
             "ALTER TABLE journal_comments ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP;",
         ]
+        note_alter_queries = [
+    "ALTER TABLE notes ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;",
+    "ALTER TABLE notes ADD COLUMN IF NOT EXISTS color VARCHAR(20) NOT NULL DEFAULT '#38BDF8';",
+    "ALTER TABLE notes ADD COLUMN IF NOT EXISTS category VARCHAR(50) NOT NULL DEFAULT 'Cá nhân';",
+]
         for q in comment_alter_queries:
             try:
                 db.session.execute(text(q))

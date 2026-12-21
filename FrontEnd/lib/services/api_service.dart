@@ -181,10 +181,10 @@ class ApiService {
     return [];
   }
 
-  getAllNotesAdmin() async {
+getAllNotesAdmin() async {
     final token = await getToken();
     final response = await http.get(
-      Uri.parse('$baseUrl/notes/all'),
+      Uri.parse('$baseUrl/notes'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
@@ -192,13 +192,19 @@ class ApiService {
     );
 
     if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return data['data'];
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data['data'] ?? [];
     }
     return [];
   }
 
-  createNote(String title, String contentHtml) async {
+createNote(
+    String title,
+    String content, {
+    bool isPinned = false,
+    String color = '#38BDF8',
+    String category = 'Cá nhân',
+  }) async {
     final token = await getToken();
     final response = await http.post(
       Uri.parse('$baseUrl/notes'),
@@ -206,12 +212,25 @@ class ApiService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({'title': title, 'content': contentHtml}),
+      body: jsonEncode({
+        'title': title,
+        'content': content,
+        'is_pinned': isPinned,
+        'color': color,
+        'category': category,
+      }),
     );
-    return jsonDecode(response.body);
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
-  updateNote(int id, String title, String contentHtml) async {
+  updateNote(
+    int id,
+    String title,
+    String content, {
+    bool? isPinned,
+    String? color,
+    String? category,
+  }) async {
     final token = await getToken();
     final response = await http.put(
       Uri.parse('$baseUrl/notes/$id'),
@@ -219,9 +238,15 @@ class ApiService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({'title': title, 'content': contentHtml}),
+      body: jsonEncode({
+        'title': title,
+        'content': content,
+        if (isPinned != null) 'is_pinned': isPinned,
+        if (color != null) 'color': color,
+        if (category != null) 'category': category,
+      }),
     );
-    return jsonDecode(response.body);
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   deleteNote(int id) async {
